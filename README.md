@@ -20,6 +20,7 @@ from strands_harny import HarnyMemoryStore
 store = HarnyMemoryStore(user="nadia")  # reads HARNY_API_KEY (no key yet? see below); "nadia" is YOUR id for the person
 agent = Agent(memory_manager=MemoryManager(stores=[store]))
 agent("What is the Acme pilot budget?")
+# → (with Claude Haiku) "The Acme pilot budget is **$40k**…"
 ```
 
 What the store gives your agent for that question:
