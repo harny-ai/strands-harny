@@ -10,6 +10,29 @@ pip install strands-harny
 
 Python 3.10+. Needs `strands-agents>=1.66.0`.
 
+## Usage
+
+```python
+from strands import Agent
+from strands.memory import MemoryManager
+from strands_harny import HarnyMemoryStore
+
+store = HarnyMemoryStore(user="nadia")  # reads HARNY_API_KEY (no key yet? see below); "nadia" is YOUR id for the person
+agent = Agent(memory_manager=MemoryManager(stores=[store]))
+agent("What is the Acme pilot budget?")
+```
+
+What the store gives your agent for that question:
+
+```python
+await store.add("Nadia raised the Acme pilot budget from 32k to 40k.")  # add the person once first: harny users add nadia
+for entry in await store.search("What is the Acme pilot budget?"):
+    print(entry.content)
+# → (2026-12-08) Nadia raised the Acme pilot budget from 32k to 40k.
+```
+
+`user` is your own id for the person. The API reads only that person's memory, so one app key can serve every user safely.
+
 ## Start without a key
 
 You do not need an account first. From the project folder:
@@ -20,20 +43,6 @@ harny init --name "<business>" --about "<what the app does>" --customers "<who i
 ```
 
 That creates the app and saves `HARNY_API_KEY` to `.env` without printing it. Never print, log or commit the key. (Raw API route: `POST https://api.harny.ai/v1/auth/provision` with `{"app_name": "<business>"}`; the key is shown once.)
-
-## Usage
-
-```python
-from strands import Agent
-from strands.memory import MemoryManager
-from strands_harny import HarnyMemoryStore
-
-store = HarnyMemoryStore(user="nadia")  # reads HARNY_API_KEY; "nadia" is YOUR id for the person
-agent = Agent(memory_manager=MemoryManager(stores=[store]))
-agent("What is the Acme pilot budget?")
-```
-
-`user` is your own id for the person. The API reads only that person's memory, so one app key can serve every user safely.
 
 ## Options
 
