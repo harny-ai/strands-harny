@@ -38,6 +38,30 @@ class HarnyMemoryStoreConfig(MemoryStoreConfig, total=False):
     client: Any
 
 
+_UNKNOWN_PERSON = "user-not-found-in-app"
+
+
+def _is_unknown_person(exc: Exception) -> bool:
+    """The app key named a person the app has not created yet (the API's 404 ``user-not-found-in-app``)."""
+    return str(getattr(exc, "error_code", None) or "").replace("_", "-") == _UNKNOWN_PERSON
+
+
+async def _add_person(client: Any, user: str) -> None:
+    """Create the person in the app (your id, no email). Harny SDK 0.1.9+ has ``ensure_user``; older versions send the
+    same request through the client's own connection. A 409 means a parallel call made the person a moment ago."""
+    try:
+        ensure = getattr(client, "ensure_user", None)
+        if ensure is not None:
+            await ensure(user)
+        else:
+            await client._request_json(
+                "POST", "/users", json_body={"identifier": user, "identifier_type": "app_id"}, auth_mode="app"
+            )
+    except Exception as exc:
+        if getattr(exc, "status_code", None) != 409:
+            raise
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -105,6 +129,8 @@ class HarnyMemoryStore(MemoryStore):
         try:
             answer = await self._client.recall(query, level=self.level, limit=limit, user=self.user)
         except Exception as exc:  # a memory problem never fails the agent run
+            if _is_unknown_person(exc):
+                return []  # nothing is remembered about a person Harny has not met yet; the first add creates them
             logger.warning("harny recall failed: %s", getattr(exc, "error_code", None) or type(exc).__name__)
             return []
         pending = answer.pending.message if answer.pending else None
@@ -128,9 +154,19 @@ class HarnyMemoryStore(MemoryStore):
     async def add(self, content: str, metadata: dict[str, Any] | None = None) -> Any:
         """Save one fact for the person. The same words again are the same fact and cost nothing."""
         label = str((metadata or {}).get("label") or "") or None
-        return await self._client.ingest_data_point(
-            content, id=_fact_id(self.user, content), label=label, timestamp=_now_iso(), user=self.user
-        )
+
+        async def save() -> Any:
+            return await self._client.ingest_data_point(
+                content, id=_fact_id(self.user, content), label=label, timestamp=_now_iso(), user=self.user
+            )
+
+        try:
+            return await save()
+        except Exception as exc:
+            if not _is_unknown_person(exc):
+                raise
+            await _add_person(self._client, self.user)  # the first save for a new person creates them
+            return await save()
 
     async def add_messages(self, messages: list[Message], context: AddMessagesContext | None = None) -> Any:
         """Save what the person said, so Harny extracts facts on the server. Only ``user`` turns are sent."""

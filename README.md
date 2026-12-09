@@ -17,7 +17,7 @@ from strands import Agent
 from strands.memory import MemoryManager
 from strands_harny import HarnyMemoryStore
 
-store = HarnyMemoryStore(user="nadia")  # reads HARNY_API_KEY (no key yet? see below); "nadia" is YOUR id for the person
+store = HarnyMemoryStore(user="nadia")  # reads HARNY_API_KEY; "nadia" is your own id for the person
 agent = Agent(memory_manager=MemoryManager(stores=[store]))
 agent("What is the Acme pilot budget?")
 # → (with Claude Haiku) "The Acme pilot budget is **$40k**…"
@@ -26,7 +26,7 @@ agent("What is the Acme pilot budget?")
 What the store gives your agent for that question:
 
 ```python
-await store.add("Nadia raised the Acme pilot budget from 32k to 40k.")  # add the person once first: harny users add nadia
+await store.add("Nadia raised the Acme pilot budget from 32k to 40k.")
 for entry in await store.search("What is the Acme pilot budget?"):
     print(entry.content)
 # → (2026-12-08) Nadia raised the Acme pilot budget from 32k to 40k.
@@ -36,14 +36,14 @@ for entry in await store.search("What is the Acme pilot budget?"):
 
 ## Start without a key
 
-You do not need an account first. From the project folder:
+From the project folder:
 
 ```bash
 pip install harny
-harny init --name "<business>" --about "<what the app does>" --customers "<who its customers are>"
+harny init --name "<business>"
 ```
 
-That creates the app and saves `HARNY_API_KEY` to `.env` without printing it. Never print, log or commit the key. (Raw API route: `POST https://api.harny.ai/v1/auth/provision` with `{"app_name": "<business>"}`; the key is shown once.)
+That creates the app and saves `HARNY_API_KEY` to `.env` without printing it. Without the CLI: `POST https://api.harny.ai/v1/auth/provision` with `{"app_name": "<business>"}` returns the key.
 
 ## Options
 
@@ -55,19 +55,9 @@ That creates the app and saves `HARNY_API_KEY` to `.env` without printing it. Ne
 | `level` | `medium` | How much evidence to recall (`low`, `medium`, `high`, `extra-high`) |
 | `name`, `description`, `max_search_results`, `writable`, `extraction` | see Strands | The standard `MemoryStoreConfig` fields |
 
-## Behaviour an agent should know
+## How it behaves
 
-- **Save what the person says.** Set `extraction=True` and later runs recall it; only the person's own messages are sent, never the model's replies or system text. It is off by default.
-- **A saved fact has a stable id** (hash of the person and the words), so saying the same words twice is one fact and costs nothing the second time.
-- **A memory problem never fails the run.** If recall is refused, the agent answers without memory and one warning with the error code is logged (never content, never keys).
-
-## Tests
-
-```bash
-pip install -e ".[dev]"
-pytest
-```
-
-The tests make no network call and no paid call.
+- **Save what the person says.** Set `extraction=True` and later runs recall it; only the person's own messages are saved.
+- **A saved fact has a stable id**, so saying the same words twice is one fact and costs nothing the second time.
 
 Apache-2.0. https://harny.ai
